@@ -3,21 +3,30 @@
 Projet du module Interoperability and Data Exchange, Master WISD, semestre 1,
 Université Sidi Mohamed Ben Abdellah.
 
-FormaLink proposera quatre conversions dans une interface web en français.
+FormaLink propose quatre conversions de données en Java.
 
-- XML vers JSON
-- JSON vers XML
-- XML vers YAML
-- YAML vers XML
+| Conversion | Méthode |
+| --- | --- |
+| XML vers JSON | `Converter.xmlToJson(xml)` |
+| JSON vers XML | `Converter.jsonToXml(json)` |
+| XML vers YAML | `Converter.xmlToYaml(xml)` |
+| YAML vers XML | `Converter.yamlToXml(yaml)` |
 
 ## État du projet
 
-Les méthodes Java `Converter.xmlToJson(xml)` et `Converter.jsonToXml(json)`
-permettent de passer du XML au JSON et inversement.
 Le programme principal affiche un message de démarrage puis se termine.
-Le serveur HTTP et les deux conversions avec YAML restent à développer.
+Le serveur HTTP et l'interface interactive restent à développer.
 Pour voir la page statique, ouvrir
 [index.html](src/main/resources/public/index.html) dans un navigateur.
+
+## Architecture du moteur
+
+Les quatre méthodes utilisent le même arbre Jackson `JsonNode` en mémoire.
+Pour lire le XML, `xmlToTree` parcourt le DOM avec `elementToJson`. Jackson
+écrit ensuite cet arbre au format demandé avec `ObjectMapper` ou `YAMLMapper`.
+Dans l'autre sens, `parseJson` et `parseYaml` fournissent un arbre à
+`treeToXml`, qui construit le DOM et produit le XML indenté. Les conversions
+avec YAML ne génèrent aucun texte JSON intermédiaire.
 
 ## Conversion XML vers JSON
 
@@ -87,6 +96,54 @@ dans un autre tableau sont refusés. Un objet dans un tableau peut lui-même
 contenir une propriété de type tableau. La limite de 500 niveaux s'applique
 également aux éléments XML créés.
 
+## XML et YAML
+
+La même convention s'applique aux attributs, au texte et aux listes. Par exemple,
+le document suivant contient deux éléments `module` sous un même parent.
+
+```xml
+<etudiant id="001">
+    <nom>Ahmed</nom>
+    <master>WISD</master>
+    <module>XML</module>
+    <module>Java</module>
+</etudiant>
+```
+
+```yaml
+etudiant:
+  "@id": "001"
+  nom: Ahmed
+  master: WISD
+  module:
+    - XML
+    - Java
+```
+
+Les clés `"@id"` et `"#text"` doivent être entre guillemets en YAML.
+À la lecture, le convertisseur conserve le texte des valeurs numériques
+dans un tampon Jackson en mémoire (`TokenBuffer`). Ainsi, même un code
+écrit `001` sans guillemets garde ses zéros en XML. À l'écriture, FormaLink
+entoure ces chaînes de guillemets. Une valeur YAML `null` ou `~` produit
+un élément vide. Pour conserver le mot « null », écrire `"null"`.
+
+Le moteur attend un seul document YAML avec une seule propriété racine.
+Il refuse les clés dupliquées, les alias, les types explicites sur les valeurs
+et les structures incompatibles avec le XML décrites plus haut.
+
+## Limites de traitement
+
+| Contrôle | Limite |
+| --- | --- |
+| Taille de chaque entrée XML, JSON ou YAML | 1 000 000 unités UTF-16 (`String.length()`) |
+| Profondeur du XML | 500 niveaux |
+| Imbrication des objets et listes YAML | 500 niveaux |
+| Lecture YAML | 50 000 unités syntaxiques Jackson, dont les clés, valeurs, débuts et fins de collections |
+| Liste JSON ou YAML convertie en XML | 10 000 entrées et 1 000 000 de caractères cumulés pour le nom répété |
+
+Ces contrôles limitent le travail en mémoire. Une sortie plus volumineuse
+que l'entrée peut dépasser les limites à la relecture.
+
 ## Limites de l'aller-retour
 
 Les tests comparent les arbres XML en ignorant l'indentation. Certaines
@@ -139,7 +196,7 @@ et [YAML](examples/etudiant.yaml) décrivent le même étudiant. Dans ces exempl
 `@id` représente l'attribut XML `id` et la liste des modules représente
 les éléments `module` répétés.
 
-Les tests JUnit vérifient les deux sens de conversion, les allers-retours
-XML vers JSON vers XML, les cas de refus et la cohérence des exemples JSON et YAML.
+Les tests JUnit couvrent les quatre conversions, les allers-retours avec JSON
+et YAML, les entrées refusées et la cohérence des fichiers d'exemple.
 Maven les exécute pendant la construction du JAR. Pour les lancer séparément,
 utiliser `mvn test`.

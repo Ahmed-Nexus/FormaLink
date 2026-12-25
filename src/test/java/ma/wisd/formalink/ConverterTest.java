@@ -371,6 +371,164 @@ class ConverterTest {
         assertSameXml(xml, Converter.jsonToXml(Converter.xmlToJson(xml)));
     }
 
+    @Test
+    void writesStudentAsYamlWithIndentedModules() throws Exception {
+        String xml = """
+                <etudiant id="001">
+                    <nom>Ahmed</nom>
+                    <master>WISD</master>
+                    <module>XML</module>
+                    <module>Java</module>
+                </etudiant>
+                """;
+        String yaml = Converter.xmlToYaml(xml);
+        String expected = """
+                etudiant:
+                  "@id": "001"
+                  nom: Ahmed
+                  master: WISD
+                  module:
+                    - XML
+                    - Java
+                """;
+        YAMLMapper mapper = new YAMLMapper();
+        assertEquals(mapper.readTree(expected), mapper.readTree(yaml));
+        assertEquals(expected.strip(), yaml.replace("\r\n", "\n").strip());
+        assertSameXml(xml, Converter.yamlToXml(expected));
+    }
+
+    @Test
+    void readsYamlObjectsListsAndNulls() throws Exception {
+        String yaml = """
+                classe:
+                  actif: true
+                  eleve:
+                    - "@id": "001"
+                      nom: Ahmed
+                      ville: Fès
+                      note: [15, null, 17.50]
+                    - "@id": "002"
+                      nom: سلمى
+                      ville: ~
+                """;
+        assertSameXml("""
+                <classe>
+                    <actif>true</actif>
+                    <eleve id="001"><nom>Ahmed</nom><ville>Fès</ville><note>15</note><note/><note>17.50</note></eleve>
+                    <eleve id="002"><nom>سلمى</nom><ville/></eleve>
+                </classe>
+                """, Converter.yamlToXml(yaml));
+    }
+
+    @Test
+    void preservesLeadingZerosInQuotedAndPlainYaml() throws Exception {
+        assertSameXml("<fiche id=\"001\"><code>0007</code><code>008</code><code>012</code></fiche>",
+                Converter.yamlToXml("""
+                        fiche:
+                          "@id": 001
+                          code: ["0007", 008, 012]
+                        """));
+    }
+
+    @Test
+    void roundTripsXmlThroughYamlWithAttributesTextAndSpecialCharacters() throws Exception {
+        String xml = """
+                <livre id="001">
+                    <titre>Fès &amp; Meknès &lt;Maroc&gt;</titre>
+                    <prix devise="MAD">150</prix>
+                    <chapitre>XML</chapitre>
+                    <chapitre>YAML</chapitre>
+                    <vide/>
+                </livre>
+                """;
+        String yaml = Converter.xmlToYaml(xml);
+        assertSameXml(xml, Converter.yamlToXml(yaml));
+    }
+
+    @Test
+    void roundTripsStudentYamlThroughXml() throws Exception {
+        String yaml = Files.readString(Path.of("examples/etudiant.yaml"));
+        String xml = Converter.yamlToXml(yaml);
+        assertSameXml(Files.readString(Path.of("examples/etudiant.xml")), xml);
+        YAMLMapper mapper = new YAMLMapper();
+        assertEquals(mapper.readTree(yaml), mapper.readTree(Converter.xmlToYaml(xml)));
+    }
+
+    @Test
+    void keepsAmbiguousXmlTextAsYamlStrings() throws Exception {
+        String xml = "<r><v>001</v><v>true</v><v>null</v><v>no</v><v>~</v><v/><v>3.50</v></r>";
+        String yaml = Converter.xmlToYaml(xml);
+        JsonNode values = new YAMLMapper().readTree(yaml).get("r").get("v");
+        for (JsonNode value : values) {
+            assertTrue(value.isTextual(), yaml);
+        }
+        assertSameXml(xml, Converter.yamlToXml(yaml));
+    }
+
+    @Test
+    void rejectsEmptyMalformedAndMultipleYamlDocuments() {
+        assertInvalidYaml(null, "", "  \n\t", "# vide", "---", "a: [1, 2",
+                "a:\n  b: 1\n c: 2", "a: 1\n---\nb: 2", "---\na: 1\n...\n---\n");
+        assertEquals("<a>1</a>", Converter.yamlToXml("---\na: 1\n..."));
+    }
+
+    @Test
+    void rejectsDuplicateYamlKeysIncludingNestedKeys() {
+        assertInvalidYaml("r: 1\nr: 2", "r:\n  a: 1\n  a: 2", "r: {a: 1, a: 2}",
+                "r:\n  - nom: A\n    nom: B");
+    }
+
+    @Test
+    void rejectsYamlWithoutASingleXmlRoot() {
+        assertInvalidYaml("a: 1\nb: 2", "{}", "texte", "null", "- a\n- b", "r: [1, 2]");
+    }
+
+    @Test
+    void rejectsYamlStructuresThatCannotBecomeXml() {
+        assertInvalidYaml("1nom: A", "r: {a: []}", "r: {a: [[1]]}", "r: {\"@id\": [1]}",
+                "r: {\"#text\": {x: 2}}", "r: {\"#text\": A, b: B}", "r: {\"@xmlns\": test}");
+    }
+
+    @Test
+    void rejectsYamlAliasesAndExplicitTypes() {
+        assertInvalidYaml("r:\n  a: &liste [1, 2]\n  b: *liste", "r: *absent",
+                "r: !!binary QUJD", "r: !personne Ahmed", "r: !!set {a: null}");
+    }
+
+    @Test
+    void enforcesYamlSizeDepthAndComplexityLimits() {
+        String tooLong = "r: " + "a".repeat(1_000_000);
+        String tooDeep = "{a: ".repeat(501) + "1" + "}".repeat(501);
+        String tooManyValues = "r: {v: [" + "1,".repeat(50_001) + "2]}";
+        assertThrows(IllegalArgumentException.class, () -> Converter.yamlToXml(tooLong));
+        assertThrows(IllegalArgumentException.class, () -> Converter.yamlToXml(tooDeep));
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> Converter.yamlToXml(tooManyValues));
+        assertTrue(error.getMessage().contains("complexe"));
+        assertThrows(IllegalArgumentException.class, () -> Converter.xmlToYaml("<r>" + tooLong + "</r>"));
+    }
+
+    @Test
+    void limitsExpansionOfYamlListsIntoRepeatedTags() {
+        String list = "r: {v: [" + "1,".repeat(10_000) + "2]}";
+        String longNames = "r: {" + "a".repeat(501) + ": [" + "1,".repeat(2_000) + "2]}";
+        assertInvalidYaml(list, longNames);
+    }
+
+    @Test
+    void appliesExistingXmlRestrictionsToYamlOutput() {
+        assertThrows(IllegalArgumentException.class, () -> Converter.xmlToYaml("<!DOCTYPE r><r/>"));
+        assertThrows(IllegalArgumentException.class, () -> Converter.xmlToYaml("<a>texte<b/></a>"));
+        assertThrows(IllegalArgumentException.class, () -> Converter.xmlToYaml("<a xmlns=\"urn:test\"/>"));
+        assertThrows(IllegalArgumentException.class, () -> Converter.xmlToYaml("<a>"));
+    }
+
+    private void assertInvalidYaml(String... documents) {
+        for (String yaml : documents) {
+            assertThrows(IllegalArgumentException.class, () -> Converter.yamlToXml(yaml), yaml);
+        }
+    }
+
     private void assertInvalidJson(String... documents) {
         for (String json : documents) {
             assertThrows(IllegalArgumentException.class, () -> Converter.jsonToXml(json), json);
