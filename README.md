@@ -14,10 +14,9 @@ FormaLink propose quatre conversions de données en Java.
 
 ## État du projet
 
-Le programme principal affiche un message de démarrage puis se termine.
-Le serveur HTTP et l'interface interactive restent à développer.
-Pour voir la page statique, ouvrir
-[index.html](src/main/resources/public/index.html) dans un navigateur.
+Le serveur HTTP du JDK sert une page d'accueil minimale et une API de conversion.
+Le formulaire interactif reste à développer. Les exemples ci-dessous permettent
+déjà d'utiliser le convertisseur depuis un terminal.
 
 ## Architecture du moteur
 
@@ -167,7 +166,14 @@ mvn clean package
 java -jar target/formalink.jar
 ```
 
-Le terminal affiche « Lancement de FormaLink. ».
+Ouvrir [FormaLink](http://localhost:8080/) ou vérifier
+[l'état du serveur](http://localhost:8080/api/health). Le serveur reste actif
+jusqu'à son arrêt avec `Ctrl+C` dans le terminal de lancement.
+
+Le serveur écoute sur toutes les interfaces réseau (`0.0.0.0`). Le port par
+défaut est 8080. La variable d'environnement `PORT` permet de choisir un autre
+port entre 1 et 65535. Par exemple, sous PowerShell, définir `$env:PORT = "9000"`
+avant de lancer le JAR pour utiliser `http://localhost:9000/`.
 
 Le fichier `target/formalink.jar` contient le programme, les ressources web
 et les bibliothèques nécessaires à l'exécution. Java 21 suffit pour le lancer.
@@ -187,7 +193,55 @@ Pop-Location
 subst F: /D
 ```
 
-La dernière commande retire le lecteur temporaire. Les fichiers restent en place.
+Après l'arrêt du serveur, exécuter les deux dernières commandes pour revenir
+au dossier initial et retirer le lecteur temporaire. Les fichiers restent en place.
+
+## API HTTP
+
+| Méthode | Chemin | Réponse |
+| --- | --- | --- |
+| GET | `/` | Page HTML |
+| GET | `/style.css` | Feuille de style |
+| GET | `/app.js` | Fichier JavaScript |
+| GET | `/api/health` | `{"status":"ok"}` |
+| POST | `/api/convert` | Résultat de la conversion ou message d'erreur en JSON |
+
+Envoyer un objet JSON encodé en UTF-8 avec trois chaînes non vides.
+`from` et `to` désignent les formats en minuscules (`xml`, `json` ou `yaml`).
+Une des deux extrémités doit être XML et les formats doivent être différents.
+`content` contient le texte du document à convertir, même pour un document JSON.
+
+Dans un second terminal PowerShell, essayer cette requête.
+
+```powershell
+$body = @{
+    from = "xml"
+    to = "json"
+    content = "<nom>Ahmed</nom>"
+} | ConvertTo-Json
+
+$response = Invoke-RestMethod -Uri "http://localhost:8080/api/convert" -Method Post -ContentType "application/json; charset=utf-8" -Body $body
+$response.result
+```
+
+En cas de succès, `success` vaut `true` et `result` contient le texte converti,
+avec son indentation. En cas d'erreur, `success` vaut `false` et `message`
+explique le problème en français, avec sa position si elle est disponible.
+
+| Statut HTTP | Signification |
+| --- | --- |
+| 200 | Requête réussie |
+| 400 | Requête, direction ou document incorrect |
+| 404 | Route inconnue |
+| 405 | Méthode non autorisée. L'en-tête `Allow` indique la méthode attendue. |
+| 413 | Corps de la requête supérieur à 1 000 000 d'octets |
+| 500 | Erreur interne du serveur |
+
+La limite HTTP de 1 Mo inclut les champs de la requête, les guillemets et
+les caractères d'échappement. Elle s'applique aussi aux envois sans taille
+annoncée. Le serveur traite les documents en mémoire, sans enregistrer leur
+contenu sur disque ni dans les journaux. Les réponses JSON portent l'en-tête
+`Cache-Control: no-store`.
 
 ## Exemples et tests
 
@@ -198,5 +252,7 @@ les éléments `module` répétés.
 
 Les tests JUnit couvrent les quatre conversions, les allers-retours avec JSON
 et YAML, les entrées refusées et la cohérence des fichiers d'exemple.
-Maven les exécute pendant la construction du JAR. Pour les lancer séparément,
-utiliser `mvn test`.
+`ServerTest` démarre un serveur local sur un port temporaire et lui envoie
+des requêtes avec le client HTTP du JDK. Ces tests ne nécessitent aucun serveur
+déjà lancé. Maven exécute tous les tests pendant la construction du JAR.
+Pour les lancer séparément, utiliser `mvn test`.
