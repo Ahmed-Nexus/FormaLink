@@ -20,9 +20,16 @@ affiche la réponse de l'API. Le menu **Exemples** propose aussi une bibliothèq
 et un prix avec sa devise.
 
 1. Choisir les formats source et cible. L'un des deux est toujours XML.
-2. Coller un document dans **Source** ou importer un fichier UTF-8.
+2. Coller un document dans **Source** ou importer un fichier UTF-8. Les extensions
+   `.xml`, `.json`, `.yaml` et `.yml` déterminent le format source. Un fichier
+   `.txt` conserve le format choisi. La limite de 1 Mo vaut aussi pour la requête complète.
 3. Cliquer sur **Convertir** ou utiliser `Ctrl + Entrée` (`Cmd + Entrée` sur Mac).
-4. Copier le résultat, le télécharger ou inverser les formats pour le réutiliser.
+4. Copier le résultat ou le télécharger sous le nom `resultat.xml`, `resultat.json`
+   ou `resultat.yaml`. **Inverser les formats** déplace le résultat dans la source
+   et vide la sortie. Sans résultat, la saisie est conservée.
+
+Seul le choix du thème clair ou sombre est mémorisé dans `localStorage`.
+Un rechargement de la page rétablit l’exemple étudiant.
 
 Modifier la source efface le résultat précédent. Les compteurs et les numéros
 de lignes suivent le texte de chaque éditeur. Au-delà de 30 000 caractères,

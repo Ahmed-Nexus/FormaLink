@@ -12,6 +12,8 @@ const guide = document.getElementById("guide")
 const themeButton = document.getElementById("theme")
 const statusBar = document.getElementById("status")
 const notice = document.getElementById("notice")
+const maxBytes = 1_000_000
+const themeKey = "formalink.theme"
 
 const samples = {
     student: `<etudiant id="001">
@@ -41,7 +43,6 @@ let sourceFormat = "xml"
 let targetFormat = "json"
 let revision = 0
 let noticeTimer
-const drafts = new Map()
 
 function setIcon(element, name) {
     element.querySelector("use").setAttribute("href", "#" + name)
@@ -151,7 +152,7 @@ function colorData(preview, text, format) {
     preview.append(text.slice(index))
 }
 
-function render(area, format) {
+function updateStatistics(area) {
     const editor = area.closest(".editor")
     const text = area.value
     const lines = text ? text.split("\n").length : 0
@@ -163,7 +164,12 @@ function render(area, format) {
     const gutter = editor.querySelector(".gutter")
     gutter.dataset.lines = Math.max(1, lines)
     gutter.style.setProperty("--digits", String(lines).length)
-    const preview = editor.querySelector("pre")
+    if (area === source) updatePosition()
+}
+
+function updateHighlight(area, format) {
+    const text = area.value
+    const preview = area.parentElement.querySelector("pre")
     preview.replaceChildren()
     const highlight = text.length > 0 && text.length <= 30000
     area.classList.toggle("highlighted", highlight)
@@ -175,13 +181,17 @@ function render(area, format) {
         }
         if (text.endsWith("\n")) preview.append("\n")
     }
+}
+
+function render(area, format) {
+    updateStatistics(area)
+    updateHighlight(area, format)
     syncScroll(area)
     if (area === source) {
-        clearButton.disabled = !text
-        updatePosition()
+        clearButton.disabled = !area.value
     } else {
-        copyButton.disabled = !text
-        downloadButton.disabled = !text
+        copyButton.disabled = !area.value
+        downloadButton.disabled = !area.value
     }
 }
 
@@ -197,7 +207,22 @@ function resetResult() {
     revision++
     setText(result, "", targetFormat)
     source.removeAttribute("aria-invalid")
+    source.removeAttribute("aria-describedby")
+    notice.textContent = ""
     setStatus("ready", "Prêt")
+}
+
+function showError(message, invalidSource = false) {
+    if (invalidSource) {
+        source.setAttribute("aria-invalid", "true")
+        source.setAttribute("aria-describedby", "status")
+    }
+    setStatus("error", message)
+    if (source.closest(".maximized")) {
+        notify(message)
+    } else {
+        statusBar.scrollIntoView({ block: "nearest" })
+    }
 }
 
 function revealStatus() {
@@ -206,7 +231,9 @@ function revealStatus() {
     }
 }
 
-function updateFormats() {
+function setFormats(nextSource, nextTarget) {
+    sourceFormat = nextSource
+    targetFormat = nextTarget
     from.value = sourceFormat
     to.value = targetFormat
     for (const selector of [from, to]) {
@@ -223,41 +250,58 @@ function updateFormats() {
 }
 
 function changeDirection(nextSource, nextTarget) {
-    const previousSource = sourceFormat
-    if (!activeExample) drafts.set(sourceFormat, source.value)
-    const reusableResult = nextSource === targetFormat ? result.value : ""
-    sourceFormat = nextSource
-    targetFormat = nextTarget
-    updateFormats()
-    resetResult()
+    const canReuse = nextSource === targetFormat && result.value !== ""
+    const text = canReuse ? result.value : source.value
+    setFormats(nextSource, nextTarget)
     if (activeExample) {
         loadExample(activeExample)
-    } else if (previousSource !== nextSource) {
-        setText(source, reusableResult || drafts.get(nextSource) || "", nextSource)
+    } else {
+        resetResult()
+        setText(source, text, sourceFormat)
     }
 }
 
+function swapFormats() {
+    activeExample = ""
+    changeDirection(targetFormat, sourceFormat)
+}
+
 async function requestConversion(input, output, content) {
+    const body = JSON.stringify({ from: input, to: output, content })
+    if (new Blob([body]).size > maxBytes) {
+        throw new Error("La requête complète dépasse 1 Mo. Réduisez la taille du document.")
+    }
     const response = await fetch("/api/convert", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ from: input, to: output, content })
+        body
     })
     const data = await response.json()
-    if (!response.ok || !data.success || typeof data.result !== "string") {
-        const error = new Error(data.message || "La conversion a échoué.")
+    if (!response.ok || data?.success !== true || typeof data.result !== "string") {
+        const error = new Error(data?.message || "La conversion a échoué.")
         error.status = response.status
         throw error
     }
     return data.result
 }
 
-async function convert(sampleXml = "") {
+function showConversionError(error) {
+    if (error.status === 400) {
+        showError("Erreur de syntaxe — " + error.message, true)
+    } else if (error instanceof TypeError) {
+        showError("Serveur inaccessible. Vérifiez que FormaLink est démarré.")
+    } else if (error instanceof SyntaxError) {
+        showError("Le serveur a renvoyé une réponse illisible.")
+    } else {
+        showError(error.message)
+    }
+}
+
+async function convertData(sampleXml = "") {
     resetResult()
     if (!sampleXml && !source.value.trim()) {
-        setStatus("error", "Saisissez un document à convertir.")
         source.focus()
-        revealStatus()
+        showError("Saisissez un document à convertir.", true)
         return
     }
     const current = revision
@@ -272,24 +316,16 @@ async function convert(sampleXml = "") {
         if (current !== revision) return
         setText(result, output, targetFormat)
         setStatus("success", "Conversion réussie")
+        if (!sampleXml) revealStatus()
     } catch (error) {
-        if (current !== revision) return
-        if (error.status === 400) {
-            source.setAttribute("aria-invalid", "true")
-            setStatus("error", "Erreur de syntaxe — " + error.message)
-        } else if (error.status) {
-            setStatus("error", error.message)
-        } else {
-            setStatus("error", "Serveur inaccessible. Vérifiez que FormaLink est démarré.")
-        }
+        if (current === revision) showConversionError(error)
     }
-    if (!sampleXml) revealStatus()
 }
 
 function loadExample(name) {
     activeExample = name
     setText(source, sourceFormat === "xml" ? samples[name] : "", sourceFormat)
-    convert(samples[name])
+    convertData(samples[name])
 }
 
 from.addEventListener("change", () => {
@@ -302,11 +338,8 @@ to.addEventListener("change", () => {
     changeDirection(nextSource, to.value)
 })
 
-document.getElementById("reverse").addEventListener("click", () => {
-    changeDirection(targetFormat, sourceFormat)
-})
-
-convertButton.addEventListener("click", () => convert())
+document.getElementById("reverse").addEventListener("click", swapFormats)
+convertButton.addEventListener("click", () => convertData())
 
 for (const button of examples.querySelectorAll("button")) {
     button.addEventListener("click", () => {
@@ -332,70 +365,81 @@ for (const area of [source, result]) {
     new ResizeObserver(() => syncScroll(area)).observe(area)
 }
 
-clearButton.addEventListener("click", () => {
+function clearInput() {
     activeExample = ""
-    drafts.clear()
     setText(source, "", sourceFormat)
     resetResult()
     source.focus()
-})
+}
 
-document.getElementById("import").addEventListener("click", () => fileInput.click())
+function getFileFormat(name) {
+    const extension = name.slice(name.lastIndexOf(".")).toLowerCase()
+    if (extension === ".txt") return sourceFormat
+    if (extension === ".xml") return "xml"
+    if (extension === ".json") return "json"
+    if (extension === ".yaml" || extension === ".yml") return "yaml"
+    return ""
+}
 
-fileInput.addEventListener("change", async () => {
+async function importFile() {
     const file = fileInput.files[0]
     if (!file) return
     fileInput.value = ""
-    const extension = file.name.split(".").pop().toLowerCase()
-    const format = extension === "yml" ? "yaml" : extension
-    if (!["xml", "json", "yaml"].includes(format)) {
-        notify("Choisissez un fichier XML, JSON ou YAML.")
-        return
-    }
-    if (file.size > 1_000_000) {
-        notify("Ce fichier dépasse la limite de 1 Mo.")
-        return
-    }
     const current = ++revision
+    const format = getFileFormat(file.name)
+    if (!format) {
+        showError("Choisissez un fichier .xml, .json, .yaml, .yml ou .txt.")
+        return
+    }
+    if (file.size > maxBytes) {
+        showError("Ce fichier dépasse la limite de 1 Mo.")
+        return
+    }
+    let text
     try {
         const bytes = await file.arrayBuffer()
-        const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
-        if (current !== revision) return
-        activeExample = ""
-        drafts.clear()
-        sourceFormat = format
-        targetFormat = format === "xml" ? (targetFormat === "yaml" ? "yaml" : "json") : "xml"
-        updateFormats()
-        setText(source, text, format)
-        resetResult()
-        source.focus()
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
     } catch {
-        if (current === revision) {
-            resetResult()
-            setStatus("error", "Impossible de lire ce fichier en UTF-8.")
-        }
+        if (current === revision) showError("Impossible de lire ce fichier en UTF-8.")
+        return
     }
-})
+    if (current !== revision) return
+    activeExample = ""
+    if (format !== sourceFormat) {
+        setFormats(format, format === "xml" ? "json" : "xml")
+    }
+    setText(source, text, format)
+    resetResult()
+    source.focus()
+}
 
-copyButton.addEventListener("click", async () => {
+async function copyResult() {
+    const current = revision
     try {
         await navigator.clipboard.writeText(result.value)
-        notify("Résultat copié")
+        if (current === revision) notify("Résultat copié")
     } catch {
+        if (current !== revision) return
         result.focus()
         result.select()
-        notify("Utilisez Ctrl + C pour copier la sélection.")
+        notify("Copie automatique indisponible. Utilisez Ctrl + C ou Cmd + C.")
     }
-})
+}
 
-downloadButton.addEventListener("click", () => {
+function downloadResult() {
     const file = new Blob([result.value], { type: "application/" + targetFormat + ";charset=utf-8" })
     const link = document.createElement("a")
     link.href = URL.createObjectURL(file)
-    link.download = "formalink." + targetFormat
+    link.download = "resultat." + targetFormat
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-})
+}
+
+clearButton.addEventListener("click", clearInput)
+document.getElementById("import").addEventListener("click", () => fileInput.click())
+fileInput.addEventListener("change", importFile)
+copyButton.addEventListener("click", copyResult)
+downloadButton.addEventListener("click", downloadResult)
 
 function toggleEditor(button) {
     const editor = button.closest(".editor")
@@ -428,20 +472,42 @@ document.addEventListener("keydown", event => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !convertButton.disabled) {
         event.preventDefault()
         if (expanded) toggleEditor(expanded)
-        convert()
+        convertData()
     }
 })
 
 document.getElementById("guide-button").addEventListener("click", () => guide.showModal())
 guide.querySelector("button").addEventListener("click", () => guide.close())
 
-themeButton.addEventListener("click", () => {
-    const dark = document.documentElement.dataset.theme !== "dark"
-    document.documentElement.dataset.theme = dark ? "dark" : "light"
+function applyTheme(theme) {
+    const dark = theme === "dark"
+    document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#111D22" : "#F8F7F2"
     themeButton.title = dark ? "Activer le thème clair" : "Activer le thème sombre"
     themeButton.setAttribute("aria-label", themeButton.title)
     setIcon(themeButton, dark ? "sun" : "moon")
-})
+}
 
-updateFormats()
+function loadTheme() {
+    try {
+        const savedTheme = localStorage.getItem(themeKey)
+        applyTheme(savedTheme === "dark" ? "dark" : "light")
+    } catch {
+        applyTheme("light")
+    }
+}
+
+function toggleTheme() {
+    const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"
+    applyTheme(theme)
+    try {
+        localStorage.setItem(themeKey, theme)
+    } catch {
+        notify("Le thème est appliqué, mais le navigateur ne peut pas le mémoriser.")
+    }
+}
+
+themeButton.addEventListener("click", toggleTheme)
+loadTheme()
+setFormats(sourceFormat, targetFormat)
 loadExample(activeExample)
