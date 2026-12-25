@@ -73,6 +73,13 @@ public class Server {
             case "/" -> serveFile(exchange, "index.html", "text/html");
             case "/style.css" -> serveFile(exchange, "style.css", "text/css");
             case "/app.js" -> serveFile(exchange, "app.js", "text/javascript");
+            case "/examples/etudiant.xml", "/examples/bibliotheque.xml", "/examples/catalogue.xml" ->
+                    serveFile(exchange, path.substring(1), "application/xml");
+            case "/examples/etudiant.json", "/examples/bibliotheque.json", "/examples/catalogue.json" ->
+                    serveFile(exchange, path.substring(1), "application/json");
+            case "/examples/etudiant.yaml", "/examples/bibliotheque.yaml", "/examples/catalogue.yaml" ->
+                    serveFile(exchange, path.substring(1), "application/yaml");
+            case "/examples/incorrect.xml" -> serveFile(exchange, "examples/incorrect.xml", "text/plain");
             case "/api/health" -> {
                 if (allowMethod(exchange, "GET")) {
                     sendJson(exchange, 200, MAPPER.createObjectNode().put("status", "ok"));

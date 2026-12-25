@@ -1,0 +1,11 @@
+<etudiant id="001">
+    <nom>El Mersali</nom>
+    <prenom>Lina</prenom>
+    <master>WISD</master>
+    <semestre>1</semestre>
+    <modules>
+        <module>Interopérabilité Web</module>
+        <module>Données et graphes</module>
+        <module>Programmation Java</module>
+    </modules>
+</etudiant>

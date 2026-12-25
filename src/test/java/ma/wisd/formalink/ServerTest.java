@@ -8,6 +8,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -64,6 +66,42 @@ class ServerTest {
         assertEquals(MAPPER.readTree("{\"status\":\"ok\"}"), MAPPER.readTree(response.body()));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"etudiant", "bibliotheque", "catalogue"})
+    void matchesExampleFilesInAllFourDirections(String name) throws Exception {
+        String xml = example(name, "xml");
+        String json = example(name, "json");
+        String yaml = example(name, "yaml");
+
+        assertEquals(MAPPER.readTree(json), new YAMLMapper().readTree(yaml));
+        assertEquals(json, normalize(convert("xml", "json", xml)));
+        assertEquals(xml, normalize(convert("json", "xml", json)));
+        assertEquals(yaml, normalize(convert("xml", "yaml", xml)));
+        assertEquals(xml, normalize(convert("yaml", "xml", yaml)));
+    }
+
+    private String example(String name, String format) throws Exception {
+        HttpResponse<String> response = get("/examples/" + name + "." + format);
+        assertEquals(200, response.statusCode());
+        assertType(response, "application/" + format);
+        return normalize(response.body());
+    }
+
+    private String normalize(String text) {
+        return text.replace("\r\n", "\n").stripTrailing();
+    }
+
+    @Test
+    void incorrectExampleDemonstratesAnXmlErrorOnly() throws Exception {
+        HttpResponse<String> response = get("/examples/incorrect.xml");
+        assertEquals(200, response.statusCode());
+        assertType(response, "text/plain");
+        assertPosition(post(payload("xml", "json", response.body())), 3);
+        assertPosition(post(payload("xml", "yaml", response.body())), 3);
+        assertError(get("/examples/incorrect.json"), 404);
+        assertError(get("/examples/incorrect.yaml"), 404);
+    }
+
     @Test
     void convertsAllFourDirectionsOverHttp() throws Exception {
         String xml = "<ville id=\"001\">Fès &amp; مكناس</ville>";
@@ -112,7 +150,7 @@ class ServerTest {
         HttpResponse<String> response = get("/api/convert");
         assertError(response, 405);
         assertEquals("POST", response.headers().firstValue("Allow").orElseThrow());
-        for (String path : new String[]{"/", "/style.css", "/app.js", "/api/health"}) {
+        for (String path : new String[]{"/", "/style.css", "/app.js", "/api/health", "/examples/etudiant.xml"}) {
             HttpRequest request = request(path).POST(HttpRequest.BodyPublishers.noBody()).build();
             response = send(request);
             assertError(response, 405);

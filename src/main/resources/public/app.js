@@ -15,30 +15,7 @@ const notice = document.getElementById("notice")
 const maxBytes = 1_000_000
 const themeKey = "formalink.theme"
 
-const samples = {
-    student: `<etudiant id="001">
-    <nom>Ahmed Bourqia</nom>
-    <master>WISD</master>
-    <semestre>1</semestre>
-    <modules>
-        <module>XML</module>
-        <module>Java</module>
-    </modules>
-</etudiant>`,
-    library: `<bibliotheque>
-    <livre id="01">
-        <titre>Le Petit Prince</titre>
-        <auteur>Antoine de Saint-Exupéry</auteur>
-    </livre>
-    <livre id="02">
-        <titre>Les Misérables</titre>
-        <auteur>Victor Hugo</auteur>
-    </livre>
-</bibliotheque>`,
-    price: '<prix devise="MAD">150</prix>'
-}
-
-let activeExample = "student"
+let activeExample = "etudiant"
 let sourceFormat = "xml"
 let targetFormat = "json"
 let revision = 0
@@ -253,8 +230,12 @@ function changeDirection(nextSource, nextTarget) {
     const canReuse = nextSource === targetFormat && result.value !== ""
     const text = canReuse ? result.value : source.value
     setFormats(nextSource, nextTarget)
-    if (activeExample) {
-        loadExample(activeExample)
+    if (activeExample && !canReuse) {
+        if (activeExample === "incorrect" && nextSource !== "xml") {
+            loadExample("etudiant")
+        } else {
+            loadExample(activeExample)
+        }
     } else {
         resetResult()
         setText(source, text, sourceFormat)
@@ -262,7 +243,6 @@ function changeDirection(nextSource, nextTarget) {
 }
 
 function swapFormats() {
-    activeExample = ""
     changeDirection(targetFormat, sourceFormat)
 }
 
@@ -297,9 +277,9 @@ function showConversionError(error) {
     }
 }
 
-async function convertData(sampleXml = "") {
+async function convertData() {
     resetResult()
-    if (!sampleXml && !source.value.trim()) {
+    if (!source.value.trim()) {
         source.focus()
         showError("Saisissez un document à convertir.", true)
         return
@@ -307,25 +287,40 @@ async function convertData(sampleXml = "") {
     const current = revision
     setStatus("busy", "Conversion en cours…")
     try {
-        if (sampleXml && sourceFormat !== "xml") {
-            const sample = await requestConversion("xml", sourceFormat, sampleXml)
-            if (current !== revision) return
-            setText(source, sample, sourceFormat)
-        }
         const output = await requestConversion(sourceFormat, targetFormat, source.value)
         if (current !== revision) return
         setText(result, output, targetFormat)
         setStatus("success", "Conversion réussie")
-        if (!sampleXml) revealStatus()
+        revealStatus()
     } catch (error) {
         if (current === revision) showConversionError(error)
     }
 }
 
-function loadExample(name) {
+async function loadExample(name) {
+    if (name === "incorrect" && sourceFormat !== "xml") {
+        setFormats("xml", sourceFormat)
+    }
     activeExample = name
-    setText(source, sourceFormat === "xml" ? samples[name] : "", sourceFormat)
-    convertData(samples[name])
+    resetResult()
+    const current = revision
+    setStatus("busy", "Chargement de l’exemple…")
+    try {
+        const response = await fetch("/examples/" + name + "." + sourceFormat)
+        if (!response.ok) throw new Error()
+        const text = await response.text()
+        if (current !== revision) return
+        setText(source, text.trimEnd(), sourceFormat)
+        if (name === "incorrect") {
+            setStatus("ready", "Document XML incorrect. Lancez la conversion pour repérer l’erreur.")
+        } else {
+            setStatus("ready", "Prêt")
+        }
+    } catch {
+        if (current !== revision) return
+        activeExample = ""
+        showError("Impossible de charger cet exemple. Réessayez depuis le menu Exemples.")
+    }
 }
 
 from.addEventListener("change", () => {
@@ -339,7 +334,7 @@ to.addEventListener("change", () => {
 })
 
 document.getElementById("reverse").addEventListener("click", swapFormats)
-convertButton.addEventListener("click", () => convertData())
+convertButton.addEventListener("click", convertData)
 
 for (const button of examples.querySelectorAll("button")) {
     button.addEventListener("click", () => {

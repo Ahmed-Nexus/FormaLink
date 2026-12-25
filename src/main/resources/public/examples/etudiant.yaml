@@ -1,0 +1,11 @@
+etudiant:
+  "@id": "001"
+  nom: El Mersali
+  prenom: Lina
+  master: WISD
+  semestre: "1"
+  modules:
+    module:
+      - Interopérabilité Web
+      - Données et graphes
+      - Programmation Java

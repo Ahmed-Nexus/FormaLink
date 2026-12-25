@@ -15,18 +15,19 @@ FormaLink propose quatre conversions de données en Java.
 ## Utiliser l'atelier
 
 Après le [démarrage du serveur](#compiler-et-exécuter), ouvrir
-[FormaLink](http://localhost:8080/). L'atelier charge un exemple étudiant et
-affiche la réponse de l'API. Le menu **Exemples** propose aussi une bibliothèque
-et un prix avec sa devise.
+[FormaLink](http://localhost:8080/). L’atelier affiche **Étudiant WISD** en XML.
+Le résultat reste vide jusqu’à la première conversion.
 
 1. Choisir les formats source et cible. L'un des deux est toujours XML.
-2. Coller un document dans **Source** ou importer un fichier UTF-8. Les extensions
+2. Choisir un document modifiable dans **Exemples**, coller un document dans
+   **Source** ou importer un fichier UTF-8. Les extensions
    `.xml`, `.json`, `.yaml` et `.yml` déterminent le format source. Un fichier
    `.txt` conserve le format choisi. La limite de 1 Mo vaut aussi pour la requête complète.
 3. Cliquer sur **Convertir** ou utiliser `Ctrl + Entrée` (`Cmd + Entrée` sur Mac).
 4. Copier le résultat ou le télécharger sous le nom `resultat.xml`, `resultat.json`
    ou `resultat.yaml`. **Inverser les formats** déplace le résultat dans la source
-   et vide la sortie. Sans résultat, la saisie est conservée.
+   et vide la sortie. Sans résultat, la saisie personnelle est conservée.
+   Un exemple intact est chargé dans le nouveau format source.
 
 Seul le choix du thème clair ou sombre est mémorisé dans `localStorage`.
 Un rechargement de la page rétablit l’exemple étudiant.
@@ -221,6 +222,7 @@ au dossier initial et retirer le lecteur temporaire. Les fichiers restent en pla
 | GET | `/` | Page HTML |
 | GET | `/style.css` | Feuille de style |
 | GET | `/app.js` | Fichier JavaScript |
+| GET | `/examples/{nom}.{format}` | Fichier d’exemple en UTF-8 |
 | GET | `/api/health` | `{"status":"ok"}` |
 | POST | `/api/convert` | Résultat de la conversion ou message d'erreur en JSON |
 
@@ -263,10 +265,22 @@ contenu sur disque ni dans les journaux. Les réponses JSON portent l'en-tête
 
 ## Exemples et tests
 
-Les fichiers [XML](examples/etudiant.xml), [JSON](examples/etudiant.json)
-et [YAML](examples/etudiant.yaml) décrivent le même étudiant. Dans ces exemples,
-`@id` représente l'attribut XML `id` et la liste des modules représente
-les éléments `module` répétés.
+Les jeux de données sont fictifs. Chaque ligne du tableau regroupe trois
+représentations du même document. Le menu charge directement le fichier
+du format source. Pour essayer une modification, changer une valeur dans
+l’éditeur et lancer la conversion. Les fichiers d’origine restent intacts.
+
+| Exemple | Point à observer | Fichiers |
+| --- | --- | --- |
+| Étudiant WISD | L’identifiant `"001"` reste une chaîne et les trois éléments `module` forment une liste. | [XML](src/main/resources/public/examples/etudiant.xml) · [JSON](src/main/resources/public/examples/etudiant.json) · [YAML](src/main/resources/public/examples/etudiant.yaml) |
+| Bibliothèque universitaire | Chaque prix distingue `@devise` et `#text`. Le `&amp;` du deuxième titre devient `&`. | [XML](src/main/resources/public/examples/bibliotheque.xml) · [JSON](src/main/resources/public/examples/bibliotheque.json) · [YAML](src/main/resources/public/examples/bibliotheque.yaml) |
+| Catalogue de produits | Chaque produit porte un attribut `reference`. Le prix `"85.00"` et le stock `"0"` gardent leur forme textuelle. | [XML](src/main/resources/public/examples/catalogue.xml) · [JSON](src/main/resources/public/examples/catalogue.json) · [YAML](src/main/resources/public/examples/catalogue.yaml) |
+
+**[Document incorrect](src/main/resources/public/examples/incorrect.xml)** est un exercice réservé au XML.
+Le choisir active la source XML. Passer ensuite à une autre source sans avoir
+modifié le document rétablit l’exemple étudiant dans le format choisi.
+Cliquer sur **Convertir**, repérer la ligne signalée, remplacer `</module>`
+par `</semestre>` puis relancer la conversion.
 
 Les tests JUnit couvrent les quatre conversions, les allers-retours avec JSON
 et YAML, les entrées refusées et la cohérence des fichiers d'exemple.

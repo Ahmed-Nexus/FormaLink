@@ -1,0 +1,20 @@
+<catalogue>
+    <produit reference="P001">
+        <nom>Carnet quadrillé Atlas</nom>
+        <prix>18.50</prix>
+        <categorie>Papeterie</categorie>
+        <stock>32</stock>
+    </produit>
+    <produit reference="P002">
+        <nom>Clé USB Zellige 32 Go</nom>
+        <prix>85.00</prix>
+        <categorie>Informatique</categorie>
+        <stock>0</stock>
+    </produit>
+    <produit reference="P003">
+        <nom>Kit de capteurs Oasis</nom>
+        <prix>245.75</prix>
+        <categorie>Électronique</categorie>
+        <stock>7</stock>
+    </produit>
+</catalogue>

@@ -1,0 +1,20 @@
+<bibliotheque>
+    <livre id="L001">
+        <titre>Les graphes du campus</titre>
+        <auteur>Nora Belrimi</auteur>
+        <annee>2023</annee>
+        <prix devise="MAD">95.50</prix>
+    </livre>
+    <livre id="L002">
+        <titre>Capteurs &amp; données au jardin universitaire</titre>
+        <auteur>Idriss El Mirani</auteur>
+        <annee>2024</annee>
+        <prix devise="MAD">120.00</prix>
+    </livre>
+    <livre id="L003">
+        <titre>Du carnet de terrain au document XML</titre>
+        <auteur>Salma Tazrini</auteur>
+        <annee>2025</annee>
+        <prix devise="MAD">78.25</prix>
+    </livre>
+</bibliotheque>

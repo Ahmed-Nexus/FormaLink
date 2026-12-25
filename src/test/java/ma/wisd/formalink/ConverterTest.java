@@ -10,18 +10,25 @@ import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
 import javax.xml.parsers.DocumentBuilderFactory;
-import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConverterTest {
     private final ObjectMapper jsonMapper = new ObjectMapper();
+
+    private String readExample(String file) throws IOException {
+        try (InputStream input = getClass().getResourceAsStream("/public/examples/" + file)) {
+            assertNotNull(input, file);
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
 
     @Test
     void keepsRootAttributesAndIndentedModuleArray() {
@@ -80,8 +87,8 @@ class ConverterTest {
 
     @Test
     void convertsNestedStudentExample() throws IOException {
-        String xml = Files.readString(Path.of("examples/etudiant.xml"));
-        String expected = Files.readString(Path.of("examples/etudiant.json"));
+        String xml = readExample("etudiant.xml");
+        String expected = readExample("etudiant.json");
         assertConversion(xml, expected);
     }
 
@@ -203,9 +210,11 @@ class ConverterTest {
     void jsonAndYamlExamplesDescribeTheSameStudent() throws IOException {
         YAMLMapper yamlMapper = new YAMLMapper();
 
-        JsonNode jsonStudent = jsonMapper.readTree(new File("examples/etudiant.json"));
-        JsonNode yamlStudent = yamlMapper.readTree(new File("examples/etudiant.yaml"));
+        JsonNode jsonStudent = jsonMapper.readTree(readExample("etudiant.json"));
+        JsonNode yamlStudent = yamlMapper.readTree(readExample("etudiant.yaml"));
 
+        assertEquals("001", jsonStudent.at("/etudiant/@id").textValue());
+        assertTrue(jsonStudent.at("/etudiant/modules/module").isArray());
         assertEquals(jsonStudent, yamlStudent);
     }
 
@@ -355,7 +364,7 @@ class ConverterTest {
 
     @Test
     void roundTripsStudentFile() throws Exception {
-        String xml = Files.readString(Path.of("examples/etudiant.xml"));
+        String xml = readExample("etudiant.xml");
         assertSameXml(xml, Converter.jsonToXml(Converter.xmlToJson(xml)));
     }
 
@@ -447,9 +456,9 @@ class ConverterTest {
 
     @Test
     void roundTripsStudentYamlThroughXml() throws Exception {
-        String yaml = Files.readString(Path.of("examples/etudiant.yaml"));
+        String yaml = readExample("etudiant.yaml");
         String xml = Converter.yamlToXml(yaml);
-        assertSameXml(Files.readString(Path.of("examples/etudiant.xml")), xml);
+        assertSameXml(readExample("etudiant.xml"), xml);
         YAMLMapper mapper = new YAMLMapper();
         assertEquals(mapper.readTree(yaml), mapper.readTree(Converter.xmlToYaml(xml)));
     }
