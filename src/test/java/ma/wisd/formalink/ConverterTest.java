@@ -4,9 +4,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
 
+import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.File;
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -201,5 +207,203 @@ class ConverterTest {
         JsonNode yamlStudent = yamlMapper.readTree(new File("examples/etudiant.yaml"));
 
         assertEquals(jsonStudent, yamlStudent);
+    }
+
+    @Test
+    void writesIndentedStudentXml() {
+        String json = """
+                {"etudiant": {
+                  "@id": "001",
+                  "nom": "Ahmed",
+                  "master": "WISD",
+                  "module": ["XML", "Java"]
+                }}
+                """;
+        String expected = """
+                <etudiant id="001">
+                    <nom>Ahmed</nom>
+                    <master>WISD</master>
+                    <module>XML</module>
+                    <module>Java</module>
+                </etudiant>
+                """;
+        assertEquals(expected.strip(), Converter.jsonToXml(json).replace("\r\n", "\n"));
+    }
+
+    @Test
+    void writesSimpleRootsAndEmptyElements() {
+        assertEquals("<code>001</code>", Converter.jsonToXml("{\"code\":\"001\"}"));
+        assertEquals("<vide/>", Converter.jsonToXml("{\"vide\":null}"));
+        assertEquals("<vide/>", Converter.jsonToXml("{\"vide\":{}}"));
+        assertEquals("<vide/>", Converter.jsonToXml("{\"vide\":\"\"}"));
+    }
+
+    @Test
+    void writesNumbersBooleansAndNulls() throws Exception {
+        String json = """
+                {"fiche": {"@actif": true, "age": 21, "prix": 123456789.123456789,
+                           "inscrit": false, "ville": null, "note": [15, null, 17]}}
+                """;
+        assertSameXml("""
+                <fiche actif="true"><age>21</age><prix>123456789.123456789</prix>
+                    <inscrit>false</inscrit><ville/><note>15</note><note/><note>17</note>
+                </fiche>
+                """, Converter.jsonToXml(json));
+    }
+
+    @Test
+    void writesTextWithAttributesInAnyOrder() {
+        String json = """
+                {"prix": {"#text": 150, "@devise": "MAD"}}
+                """;
+        assertEquals("<prix devise=\"MAD\">150</prix>", Converter.jsonToXml(json));
+    }
+
+    @Test
+    void keepsEmptyAttributesAndDistinguishesChildrenWithTheSameName() throws Exception {
+        String json = """
+                {"fiche": {"@id": "001", "id": "002", "prix": {"@devise": null, "#text": null}}}
+                """;
+        assertSameXml("<fiche id=\"001\"><id>002</id><prix devise=\"\"/></fiche>", Converter.jsonToXml(json));
+    }
+
+    @Test
+    void escapesTextAndAttributesWithoutLosingAccents() throws Exception {
+        String json = """
+                {"libellé": {"@titre": "L'été \\"à Fès\\" & <ici>", "#text": "2 < 3 & 5 > 4 à Meknès"}}
+                """;
+        String xml = Converter.jsonToXml(json);
+        assertTrue(xml.contains("&amp;"));
+        assertTrue(xml.contains("&lt;"));
+        Element element = readRoot(xml);
+        assertEquals("libellé", element.getTagName());
+        assertEquals("L'été \"à Fès\" & <ici>", element.getAttribute("titre"));
+        assertEquals("2 < 3 & 5 > 4 à Meknès", element.getTextContent());
+    }
+
+    @Test
+    void writesRepeatedObjectsWithNestedArrays() throws Exception {
+        String json = """
+                {"classe": {"eleve": [
+                  {"@id": "01", "nom": "Ahmed", "module": ["XML", "Java"]},
+                  {"@id": "02", "nom": "Salma", "module": ["DOM"]}
+                ]}}
+                """;
+        assertSameXml("""
+                <classe>
+                    <eleve id="01"><nom>Ahmed</nom><module>XML</module><module>Java</module></eleve>
+                    <eleve id="02"><nom>Salma</nom><module>DOM</module></eleve>
+                </classe>
+                """, Converter.jsonToXml(json));
+    }
+
+    @Test
+    void rejectsEmptyMalformedOrTrailingJson() {
+        assertInvalidJson(null, "", "   \n\t", "{", "{\"a\":1,}", "{\"a\":1} {\"b\":2}", "{\"a\":1} texte");
+    }
+
+    @Test
+    void requiresExactlyOneNamedRoot() {
+        assertInvalidJson("{}", "null", "42", "true", "\"texte\"", "[]", "[{\"a\":1}]",
+                "{\"a\":1,\"b\":2}", "{\"a\":[1]}", "{\"a\":[]}");
+    }
+
+    @Test
+    void rejectsDuplicateKeysAtAnyDepth() {
+        assertInvalidJson("{\"a\":1,\"a\":2}", "{\"a\":{\"b\":1,\"b\":2}}");
+        String json = """
+                {"classe": {"eleve": [{"@id": "01", "@id": "02"}]}}
+                """;
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> Converter.jsonToXml(json));
+        assertTrue(error.getMessage().contains("dupliquée"));
+    }
+
+    @Test
+    void rejectsInvalidXmlNamesAndNamespaceDeclarations() {
+        assertInvalidJson("{\"\":1}", "{\"1nom\":1}", "{\"@id\":1}", "{\"#text\":1}",
+                "{\"a\":{\"nom complet\":1}}", "{\"a\":{\"@\":1}}", "{\"a\":{\"@1id\":1}}",
+                "{\"a:b\":1}", "{\"a\":{\"@xml:lang\":\"fr\"}}", "{\"a\":{\"@xmlns\":\"urn:test\"}}");
+    }
+
+    @Test
+    void rejectsEmptyOrDirectlyNestedArrays() {
+        assertInvalidJson("{\"a\":{\"b\":[]}}", "{\"a\":{\"b\":[1,[2]]}}");
+    }
+
+    @Test
+    void rejectsObjectsAndArraysInAttributesOrText() {
+        assertInvalidJson("{\"a\":{\"@id\":{}}}", "{\"a\":{\"@id\":[1]}}",
+                "{\"a\":{\"#text\":{}}}", "{\"a\":{\"#text\":[1]}}");
+    }
+
+    @Test
+    void rejectsMixedJsonContentInEitherOrder() {
+        assertInvalidJson("{\"a\":{\"#text\":\"avant\",\"b\":1}}", "{\"a\":{\"b\":1,\"#text\":\"après\"}}");
+    }
+
+    @Test
+    void rejectsCharactersForbiddenInXml() {
+        assertInvalidJson("{\"a\":\"\\u0000\"}", "{\"a\":{\"@id\":\"\\u0001\"}}", "{\"a\":\"\\uD800\"}");
+    }
+
+    @Test
+    void limitsJsonToXmlElementDepth() {
+        String json = "{\"a\":".repeat(501) + "null" + "}".repeat(501);
+        assertInvalidJson(json);
+    }
+
+    @Test
+    void roundTripsStudentFile() throws Exception {
+        String xml = Files.readString(Path.of("examples/etudiant.xml"));
+        assertSameXml(xml, Converter.jsonToXml(Converter.xmlToJson(xml)));
+    }
+
+    @Test
+    void roundTripsNestedObjectsTextAndEmptyElements() throws Exception {
+        String xml = """
+                <catalogue>
+                  <livre id="001"><titre>Été &amp; hiver</titre><prix devise="MAD">150</prix></livre>
+                  <livre id="002"><titre>XML &lt; JSON</titre><prix/></livre>
+                  <éditeur pays="Maroc" ville="Fès"/>
+                </catalogue>
+                """;
+        assertSameXml(xml, Converter.jsonToXml(Converter.xmlToJson(xml)));
+    }
+
+    private void assertInvalidJson(String... documents) {
+        for (String json : documents) {
+            assertThrows(IllegalArgumentException.class, () -> Converter.jsonToXml(json), json);
+        }
+    }
+
+    private void assertSameXml(String expected, String actual) throws Exception {
+        Element expectedRoot = readRoot(expected);
+        Element actualRoot = readRoot(actual);
+        removeIndentation(expectedRoot);
+        removeIndentation(actualRoot);
+        assertTrue(expectedRoot.isEqualNode(actualRoot), actual);
+    }
+
+    private Element readRoot(String xml) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newDefaultNSInstance();
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        InputSource source = new InputSource(new StringReader(xml));
+        return factory.newDocumentBuilder().parse(source).getDocumentElement();
+    }
+
+    private void removeIndentation(Element element) {
+        NodeList children = element.getChildNodes();
+        if (children.getLength() == 1 && children.item(0).getNodeType() == Node.TEXT_NODE) {
+            return;
+        }
+        for (int i = children.getLength() - 1; i >= 0; i--) {
+            Node child = children.item(i);
+            if (child.getNodeType() == Node.ELEMENT_NODE) {
+                removeIndentation((Element) child);
+            } else if (child.getNodeType() == Node.TEXT_NODE && child.getNodeValue().isBlank()) {
+                element.removeChild(child);
+            }
+        }
     }
 }

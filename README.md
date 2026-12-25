@@ -12,9 +12,10 @@ FormaLink proposera quatre conversions dans une interface web en français.
 
 ## État du projet
 
-La conversion XML vers JSON est disponible en Java avec `Converter.xmlToJson(xml)`.
+Les méthodes Java `Converter.xmlToJson(xml)` et `Converter.jsonToXml(json)`
+permettent de passer du XML au JSON et inversement.
 Le programme principal affiche un message de démarrage puis se termine.
-Le serveur HTTP et les trois autres conversions restent à développer.
+Le serveur HTTP et les deux conversions avec YAML restent à développer.
 Pour voir la page statique, ouvrir
 [index.html](src/main/resources/public/index.html) dans un navigateur.
 
@@ -43,6 +44,62 @@ retirés. Un élément vide sans attribut donne `""`.
 Le convertisseur refuse les espaces de noms, les DTD et les éléments qui
 mélangent du texte significatif et des éléments enfants. La profondeur est
 limitée à 500 niveaux pour protéger le parcours récursif.
+
+## Conversion JSON vers XML
+
+Jackson lit un objet JSON contenant une seule propriété racine. Son nom devient
+celui de l'élément racine. Le convertisseur crée les éléments et les attributs
+en mémoire dans un document DOM. Le transformateur XML se charge ensuite de
+l'échappement et de l'indentation.
+
+```json
+{
+  "etudiant": {
+    "@id": "001",
+    "nom": "Ahmed",
+    "module": ["XML", "Java"],
+    "ville": null
+  }
+}
+```
+
+```xml
+<etudiant id="001">
+    <nom>Ahmed</nom>
+    <module>XML</module>
+    <module>Java</module>
+    <ville/>
+</etudiant>
+```
+
+- Chaque propriété ordinaire crée un enfant. Un tableau crée un enfant du même
+  nom pour chaque valeur, dans l'ordre du tableau.
+- Une clé préfixée par `@` définit un attribut. La clé `#text` définit le texte
+  de l'élément. Ces deux formes acceptent uniquement des valeurs simples.
+  Pour un attribut ou pour `#text`, `null` donne une chaîne vide.
+- Les nombres et les booléens deviennent du texte. Pour conserver un identifiant
+  tel que `001`, il faut l'écrire entre guillemets dans le JSON.
+
+Le convertisseur refuse les clés dupliquées, les noms ou caractères interdits
+en XML, les espaces de noms et la présence de `#text` avec des enfants.
+Les tableaux vides, les tableaux à la racine et les tableaux placés directement
+dans un autre tableau sont refusés. Un objet dans un tableau peut lui-même
+contenir une propriété de type tableau. La limite de 500 niveaux s'applique
+également aux éléments XML créés.
+
+## Limites de l'aller-retour
+
+Les tests comparent les arbres XML en ignorant l'indentation. Certaines
+informations peuvent changer au cours d'une conversion.
+
+- Avec `<r><a>1</a><b/><a>2</a></r>`, le JSON regroupe les deux `a`.
+  Au retour, les deux éléments `a` précèdent `b`.
+- La déclaration XML, les commentaires, les instructions de traitement et
+  la délimitation des sections CDATA ne sont pas conservés. Les espaces en
+  bordure du texte et l'ordre des attributs peuvent changer.
+- Une valeur JSON `null`, une chaîne vide et un objet vide peuvent tous donner
+  le même élément vide. Un tableau à une seule valeur perd sa forme de tableau
+  au retour en JSON. Les nombres et les booléens reviennent comme des chaînes.
 
 ## Compiler et exécuter
 
@@ -82,7 +139,7 @@ et [YAML](examples/etudiant.yaml) décrivent le même étudiant. Dans ces exempl
 `@id` représente l'attribut XML `id` et la liste des modules représente
 les éléments `module` répétés.
 
-Les tests JUnit comparent le résultat de la conversion XML au JSON attendu,
-vérifient les cas de refus et comparent les exemples JSON et YAML.
+Les tests JUnit vérifient les deux sens de conversion, les allers-retours
+XML vers JSON vers XML, les cas de refus et la cohérence des exemples JSON et YAML.
 Maven les exécute pendant la construction du JAR. Pour les lancer séparément,
 utiliser `mvn test`.
