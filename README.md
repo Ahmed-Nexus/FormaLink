@@ -12,11 +12,22 @@ FormaLink propose quatre conversions de données en Java.
 | XML vers YAML | `Converter.xmlToYaml(xml)` |
 | YAML vers XML | `Converter.yamlToXml(yaml)` |
 
-## État du projet
+## Utiliser l'atelier
 
-Le serveur HTTP du JDK sert une page d'accueil minimale et une API de conversion.
-Le formulaire interactif reste à développer. Les exemples ci-dessous permettent
-déjà d'utiliser le convertisseur depuis un terminal.
+Après le [démarrage du serveur](#compiler-et-exécuter), ouvrir
+[FormaLink](http://localhost:8080/). L'atelier charge un exemple étudiant et
+affiche la réponse de l'API. Le menu **Exemples** propose aussi une bibliothèque
+et un prix avec sa devise.
+
+1. Choisir les formats source et cible. L'un des deux est toujours XML.
+2. Coller un document dans **Source** ou importer un fichier UTF-8.
+3. Cliquer sur **Convertir** ou utiliser `Ctrl + Entrée` (`Cmd + Entrée` sur Mac).
+4. Copier le résultat, le télécharger ou inverser les formats pour le réutiliser.
+
+Modifier la source efface le résultat précédent. Les compteurs et les numéros
+de lignes suivent le texte de chaque éditeur. Au-delà de 30 000 caractères,
+l'éditeur affiche le texte sans coloration pour limiter le travail du navigateur.
+Le volet **Explorer les données** est réservé à une future explication des transformations.
 
 ## Architecture du moteur
 
