@@ -72,7 +72,8 @@ public class Server {
         switch (path) {
             case "/" -> serveFile(exchange, "index.html", "text/html");
             case "/style.css" -> serveFile(exchange, "style.css", "text/css");
-            case "/app.js" -> serveFile(exchange, "app.js", "text/javascript");
+            case "/app.js", "/editors.js", "/explorer.js" ->
+                    serveFile(exchange, path.substring(1), "text/javascript");
             case "/examples/etudiant.xml", "/examples/bibliotheque.xml", "/examples/catalogue.xml" ->
                     serveFile(exchange, path.substring(1), "application/xml");
             case "/examples/etudiant.json", "/examples/bibliotheque.json", "/examples/catalogue.json" ->
@@ -115,14 +116,21 @@ public class Server {
         }
     }
 
-    private static void handleConversion(HttpExchange exchange) throws IOException {
+    private static byte[] readRequestBody(HttpExchange exchange) throws IOException {
         String length = exchange.getRequestHeaders().getFirst("Content-Length");
         if (length != null && Long.parseLong(length) > MAX_REQUEST_BYTES) {
-            rejectLargeRequest(exchange);
-            return;
+            return null;
         }
         byte[] body = exchange.getRequestBody().readNBytes(MAX_REQUEST_BYTES + 1);
         if (body.length > MAX_REQUEST_BYTES) {
+            return null;
+        }
+        return body;
+    }
+
+    private static void handleConversion(HttpExchange exchange) throws IOException {
+        byte[] body = readRequestBody(exchange);
+        if (body == null) {
             rejectLargeRequest(exchange);
             return;
         }
@@ -148,7 +156,8 @@ public class Server {
     }
 
     private static String convertRequest(byte[] body) throws CharacterCodingException, JsonProcessingException {
-        String json = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(body)).toString();
+        ByteBuffer bytes = ByteBuffer.wrap(body);
+        String json = StandardCharsets.UTF_8.newDecoder().decode(bytes).toString();
         JsonNode request = MAPPER.readTree(json);
         if (!request.isObject()) {
             throw new IllegalArgumentException("La requête doit contenir un objet JSON.");

@@ -53,9 +53,11 @@ class ServerTest {
         HttpResponse<String> css = get("/style.css?v=1");
         assertEquals(200, css.statusCode());
         assertType(css, "text/css");
-        HttpResponse<String> script = get("/app.js");
-        assertEquals(200, script.statusCode());
-        assertType(script, "text/javascript");
+        for (String path : new String[]{"/app.js", "/editors.js", "/explorer.js"}) {
+            HttpResponse<String> script = get(path);
+            assertEquals(200, script.statusCode(), path);
+            assertType(script, "text/javascript");
+        }
     }
 
     @Test

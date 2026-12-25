@@ -71,10 +71,10 @@ anciens, l’affichage de grands nombres peut être arrondi par JavaScript.
 ## Architecture du moteur
 
 Les quatre méthodes utilisent le même arbre Jackson `JsonNode` en mémoire.
-Pour lire le XML, `xmlToTree` parcourt le DOM avec `elementToJson`. Jackson
+Pour lire le XML, `Converter` confie le parcours du DOM à `XmlReader`. Jackson
 écrit ensuite cet arbre au format demandé avec `ObjectMapper` ou `YAMLMapper`.
 Dans l'autre sens, `parseJson` et `parseYaml` fournissent un arbre à
-`treeToXml`, qui construit le DOM et produit le XML indenté. Les conversions
+`XmlWriter`, qui construit le DOM et produit le XML indenté. Les conversions
 avec YAML ne génèrent aucun texte JSON intermédiaire.
 
 ## Conversion XML vers JSON
@@ -252,7 +252,9 @@ au dossier initial et retirer le lecteur temporaire. Les fichiers restent en pla
 | --- | --- | --- |
 | GET | `/` | Page HTML |
 | GET | `/style.css` | Feuille de style |
-| GET | `/app.js` | Fichier JavaScript |
+| GET | `/app.js` | Interactions et appels à l’API |
+| GET | `/editors.js` | Affichage, coloration et compteurs des éditeurs |
+| GET | `/explorer.js` | Arbre et correspondances XML et JSON |
 | GET | `/examples/{nom}.{format}` | Fichier d’exemple en UTF-8 |
 | GET | `/api/health` | `{"status":"ok"}` |
 | POST | `/api/convert` | Résultat de la conversion ou message d'erreur en JSON |
