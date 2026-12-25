@@ -19,7 +19,6 @@ function selectTab(selected) {
 
 export function resetExplorer() {
     if (explorer.hidden) return
-    explorer.ontoggle = null
     explorer.hidden = true
     explorer.open = false
     tree.replaceChildren()
@@ -181,15 +180,12 @@ function toggleBranches(open) {
 
 export function enableExplorer(json, notify) {
     explorer.hidden = false
-    explorer.ontoggle = function () {
-        if (!explorer.open) return
-        try {
-            if (!tree.firstChild) buildExplorer(json)
-            explorer.scrollIntoView({ block: "start" })
-        } catch {
-            resetExplorer()
-            notify("L’exploration est indisponible pour ce document. Le résultat reste accessible.")
-        }
+    try {
+        buildExplorer(json)
+        explorer.open = true
+    } catch {
+        resetExplorer()
+        notify("L’exploration est indisponible pour ce document. Le résultat reste accessible.")
     }
 }
 

@@ -381,6 +381,18 @@ class ConverterTest {
     }
 
     @Test
+    void preservesXmlSyntaxWhenTheRootIsNamedHtml() throws Exception {
+        String xml = """
+                <html>
+                    <head/>
+                    <body><br/><img alt="Été &amp; hiver"/></body>
+                </html>
+                """;
+        assertSameXml(xml, Converter.jsonToXml(Converter.xmlToJson(xml)));
+        assertSameXml(xml, Converter.yamlToXml(Converter.xmlToYaml(xml)));
+    }
+
+    @Test
     void writesStudentAsYamlWithIndentedModules() throws Exception {
         String xml = """
                 <etudiant id="001">
