@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<etudiant id="1">
+    <nom>Ahmed</nom>
+    <master>WISD</master>
+    <modules>
+        <module>XML</module>
+        <module>Web Intelligence</module>
+        <module>Data Science</module>
+    </modules>
+</etudiant>

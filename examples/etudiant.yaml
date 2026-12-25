@@ -1,0 +1,9 @@
+etudiant:
+  "@id": "1"
+  nom: Ahmed
+  master: WISD
+  modules:
+    module:
+      - XML
+      - Web Intelligence
+      - Data Science
