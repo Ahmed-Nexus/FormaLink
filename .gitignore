@@ -6,6 +6,11 @@ bin/
 !.mvn/wrapper/maven-wrapper.jar
 *.war
 *.ear
+*.zip
+*.tar
+*.gz
+*.7z
+*.rar
 hs_err_pid*
 replay_pid*
 

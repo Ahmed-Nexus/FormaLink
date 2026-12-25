@@ -135,6 +135,16 @@ server on a temporary port and checks routes, size limits and all four conversio
 
 ## Deployment
 
+Build and run the container from the repository root.
+
+```sh
+docker build -t formalink .
+docker run --rm -p 8080:8080 formalink
+```
+
+The Docker build runs the Maven tests and copies the standalone JAR into a Java 21 JRE image.
+For Render, select the Docker runtime, use the root `Dockerfile` and set the health check path to `/api/health`.
+
 The standalone JAR includes the web assets and runtime dependencies. Run it with Java 21.
 The server binds to `0.0.0.0` and reads `PORT` (default `8080`). Use
 [`GET /api/health`](http://localhost:8080/api/health) to check for `{"status":"ok"}`.
