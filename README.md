@@ -35,7 +35,38 @@ Un rechargement de la page rétablit l’exemple étudiant.
 Modifier la source efface le résultat précédent. Les compteurs et les numéros
 de lignes suivent le texte de chaque éditeur. Au-delà de 30 000 caractères,
 l'éditeur affiche le texte sans coloration pour limiter le travail du navigateur.
-Le volet **Explorer les données** est réservé à une future explication des transformations.
+
+## Explorer les données
+
+Après une conversion réussie entre XML et JSON, ouvrir le volet sous les éditeurs.
+Il lit le JSON renvoyé par Java ou, dans le sens inverse, le JSON saisi.
+Tout le parcours se fait dans le navigateur, sans nouvelle requête.
+Le volet disparaît après une modification, une erreur ou le choix de YAML.
+
+Dans **Structure**, déplier un objet ou un tableau pour suivre ses enfants.
+Les commandes **Tout développer** et **Tout réduire** agissent sur les branches
+affichées. L’arbre montre au maximum 200 nœuds sur 16 niveaux, racine `$` comprise.
+
+Dans **Correspondances**, sélectionner une ligne pour lire l’explication.
+Les 30 premières valeurs simples sont présentées dans l’ordre du parcours.
+Les deux vues signalent séparément leurs limites d’affichage.
+
+| Chemin XML | Chemin JSON | Valeur |
+| --- | --- | --- |
+| `/etudiant/@id` | `$["etudiant"]["@id"]` | `001` |
+| `/etudiant/modules/module[1]` | `$["etudiant"]["modules"]["module"][0]` | Interopérabilité Web |
+| `/bibliotheque/livre[1]/prix/text()` | `$["bibliotheque"]["livre"][0]["prix"]["#text"]` | `95.50` |
+
+La fonction récursive `visitNode` crée une branche pour chaque objet ou tableau.
+Elle prolonge les deux chemins avant de visiter chaque enfant. Une valeur simple
+termine la branche et fournit une ligne du tableau. Une chaîne vide apparaît
+sous la forme `""`. Un objet vide ne fournit aucune valeur simple.
+
+Les chemins illustrent les conventions de FormaLink. Ils ne sont pas évalués
+par un moteur XPath ou JSONPath et ne garantissent pas un aller-retour identique.
+Pour les nombres JSON, l’explorateur utilise l’écriture d’origine lorsque le
+navigateur fournit `context.source` à `JSON.parse`. Sur les navigateurs plus
+anciens, l’affichage de grands nombres peut être arrondi par JavaScript.
 
 ## Architecture du moteur
 

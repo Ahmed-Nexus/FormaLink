@@ -207,9 +207,43 @@
             <div class="shortcut"><kbd>Ctrl</kbd> + <kbd>Entrée</kbd> pour convertir</div>
         </div>
 
-        <details class="explore">
+        <details class="explore" id="explorer" hidden>
             <summary><svg aria-hidden="true"><use href="#tree"/></svg>Explorer les données<svg class="chevron" aria-hidden="true"><use href="#down"/></svg></summary>
-            <p>Cette section permettra de suivre la transformation des attributs, des éléments imbriqués et des listes.</p>
+            <div class="explorer-body">
+                <div role="tablist" aria-label="Vues des données">
+                    <button id="structure-tab" role="tab" aria-controls="structure" aria-selected="true">Structure</button>
+                    <button id="mapping-tab" role="tab" aria-controls="mapping" aria-selected="false" tabindex="-1">Correspondances</button>
+                </div>
+                <section id="structure" role="tabpanel" aria-labelledby="structure-tab">
+                    <div class="tree-tools">
+                        <button id="expand-all"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 12h10m-5-5v10"/></svg>Tout développer</button>
+                        <button id="collapse-all"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 12h10"/></svg>Tout réduire</button>
+                    </div>
+                    <p class="limit" id="tree-limit"></p>
+                    <div id="data-tree" class="data-scroll" tabindex="0" role="region" aria-label="Arbre du document JSON"></div>
+                </section>
+                <section id="mapping" role="tabpanel" aria-labelledby="mapping-tab" hidden>
+                    <p class="mapping-hint">Sélectionnez une ligne pour comprendre ses chemins.</p>
+                    <p class="limit" id="mapping-limit"></p>
+                    <div class="lesson">
+                        <svg aria-hidden="true"><use href="#book"/></svg>
+                        <p id="explanation" aria-live="polite"></p>
+                    </div>
+                    <div class="data-scroll">
+                        <table aria-label="Correspondances entre XML et JSON">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Chemin XML</th>
+                                    <th scope="col">Chemin JSON</th>
+                                    <th scope="col">Valeur</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mapping-rows"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <p class="explorer-note">Ces chemins suivent les conventions de FormaLink. Ils ne garantissent pas une restitution à l’identique après un aller-retour.</p>
+            </div>
         </details>
         <p id="notice" role="status"></p>
     </main>
@@ -235,6 +269,8 @@
         <h3>Conventions</h3>
         <p>Gardez une seule racine. Le préfixe <code>@</code> indique un attribut et <code>#text</code> son texte associé. Les éléments répétés forment une liste.</p>
         <p>La requête complète est limitée à 1 Mo. Les espaces de noms et les contenus mixtes ne sont pas pris en charge.</p>
+        <h3>Explorer les données</h3>
+        <p>Après une conversion entre XML et JSON, ouvrez le volet sous les éditeurs. Dépliez les branches dans <strong>Structure</strong> ou sélectionnez une ligne dans <strong>Correspondances</strong> pour expliquer ses chemins.</p>
     </dialog>
 </body>
 </html>
