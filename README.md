@@ -2,7 +2,9 @@
 
 **XML ↔ JSON · XML ↔ YAML** &nbsp; | &nbsp; Java 21 · Maven · Vanilla JavaScript
 
-[Quick start](#getting-started) · [Screenshots](#screenshots) · [API example](#api-example) · [Architecture diagrams (FR)](docs/architecture.md)
+[**Live Demo**](https://formalink-production.up.railway.app/) · [Quick start](#getting-started) · [Screenshots](#screenshots) · [API example](#api-example) · [Architecture diagrams (FR)](docs/architecture.md)
+
+The demo may take a moment to wake up. Try the built-in examples or use non-sensitive data.
 
 ## Overview
 
@@ -143,7 +145,7 @@ docker run --rm -p 8080:8080 formalink
 ```
 
 The Docker build runs the Maven tests and copies the standalone JAR into a Java 21 JRE image.
-For Render, select the Docker runtime, use the root `Dockerfile` and set the health check path to `/api/health`.
+Railway builds the live demo from the `main` branch using the root `Dockerfile` and checks [`/api/health`](https://formalink-production.up.railway.app/api/health).
 
 The standalone JAR includes the web assets and runtime dependencies. Run it with Java 21.
 The server binds to `0.0.0.0` and reads `PORT` (default `8080`). Use
